@@ -117,6 +117,29 @@ input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 4px #0097cd2
 .mine li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
 .mine li:first-child{border-top:0}
 .mine time{color:var(--mute);font-variant-numeric:tabular-nums;margin-right:6px}
+.names button{position:relative}
+.names button small{display:block;font-size:12px;font-weight:600;opacity:.7;margin-top:2px}
+.names button.full{opacity:.45;text-decoration:line-through}
+.menus4 button{position:relative;font-size:16px;padding:12px 8px}
+.menus4 button em{font-style:normal;font-size:12px;font-weight:800;letter-spacing:.04em;padding:2px 8px;border-radius:99px;background:#e3f3fa;color:#0079a6}
+.menus4 button[data-t=HOT] em{background:#fdebe4;color:#d9542b}
+.menus4 button:active{transform:scale(.97)}
+.menus4.wait button{opacity:.55}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.opts .sw{margin-top:0;padding:10px 12px;gap:10px}.opts .sw small{word-break:keep-all}
+@media(max-width:380px){.opts{grid-template-columns:1fr}}
+.pick{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:15px;font-weight:600}
+.pick.on{background:var(--tint);color:var(--brand)}
+.who{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.who label{font-weight:700;white-space:nowrap;font-size:15px}
+.who select{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--line);padding:0 12px;font:inherit;background:var(--card)}
+.cart li b.n{color:var(--brand)}
+.cart .x{border:0;background:var(--soft);width:36px;height:36px;border-radius:10px;font-size:18px;color:var(--mute)}
+.cart .tot{display:flex;justify-content:space-between;padding-top:12px;margin-top:4px;border-top:2px solid var(--ink);font-weight:800;font-size:16px}
+.step button.lnk{margin-left:auto;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline}
+.toast{word-break:keep-all;position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;background:#0e2433;color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;box-shadow:0 8px 24px #0004;max-width:calc(100% - 32px);text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}.toast.err{background:var(--err)}
+.receipt{max-height:52vh;overflow:auto}
 .foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 0 20px}
 .foot a{color:inherit}
 
@@ -218,33 +241,39 @@ tr.new td{background:var(--tint)}
       <div class="card">
         <div class="step"><b>1</b>부서 선택</div>
         <div class="depts" id="depts" role="group" aria-label="부서"></div>
+        <div class="who"><label for="orderer">취합자</label><select id="orderer"></select></div>
       </div>
       <div class="card">
-        <div class="step"><b>2</b>성함 선택<span>명단에 없으면 관리자에게 문의</span></div>
+        <div class="step"><b>2</b>성함 선택<span id="limitNote"></span></div>
         <div class="names" id="names" role="group" aria-label="성함"></div>
-        <div class="remain hide" id="remain"></div>
       </div>
       <div class="card">
-        <div class="step"><b>3</b>메뉴<span id="unit"></span></div>
-        <div class="menus" id="menus" role="group" aria-label="메뉴">
-          <button type="button" data-m="아메리카노" aria-pressed="false"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h36l-4 32a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="currentColor" opacity=".9"/><rect x="11" y="15" width="42" height="8" rx="3" fill="currentColor"/><path d="M22 32h20" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/></svg>아메리카노</button>
-          <button type="button" data-m="라떼" aria-pressed="false"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h36l-4 32a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="currentColor" opacity=".9"/><rect x="11" y="15" width="42" height="8" rx="3" fill="currentColor"/><path d="M24 36c4-6 12-6 16 0-4 6-12 6-16 0z" fill="#fff" opacity=".7"/></svg>라떼</button>
+        <div class="step"><b>3</b>메뉴 누르면 장바구니에 담겨요<span id="unit"></span></div>
+        <div class="pick" id="pick">성함을 먼저 선택하세요</div>
+        <div class="opts">
+          <label class="sw"><input type="checkbox" id="decaf"><span>디카페인<small>2잔 차감</small></span></label>
+          <label class="sw"><input type="checkbox" id="guest"><span>손님 음료<small>한도 차감 없음</small></span></label>
         </div>
-        <div class="seg" id="temps" role="group" aria-label="온도">
-          <button type="button" data-t="ICE" aria-pressed="false">ICE</button>
-          <button type="button" data-t="HOT" aria-pressed="false">HOT</button>
+        <div class="field hide" id="gbox" style="margin:0 0 12px"><label for="gnote">손님 정보 (필수)</label><input id="gnote" type="text" maxlength="100" placeholder="예: 협력사 김OO 과장"></div>
+        <div class="menus menus4" id="menus" role="group" aria-label="메뉴">
+          <button type="button" data-m="아메리카노" data-t="ICE"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h36l-4 32a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="currentColor" opacity=".9"/><rect x="11" y="15" width="42" height="8" rx="3" fill="currentColor"/><path d="M22 32h20" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/></svg><em>ICE</em>아메리카노</button>
+          <button type="button" data-m="아메리카노" data-t="HOT"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h36l-4 32a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="currentColor" opacity=".9"/><rect x="11" y="15" width="42" height="8" rx="3" fill="currentColor"/><path d="M22 32h20" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/></svg><em>HOT</em>아메리카노</button>
+          <button type="button" data-m="라떼" data-t="ICE"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h36l-4 32a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="currentColor" opacity=".9"/><rect x="11" y="15" width="42" height="8" rx="3" fill="currentColor"/><path d="M24 36c4-6 12-6 16 0-4 6-12 6-16 0z" fill="#fff" opacity=".7"/></svg><em>ICE</em>라떼</button>
+          <button type="button" data-m="라떼" data-t="HOT"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22h36l-4 32a5 5 0 0 1-5 4H23a5 5 0 0 1-5-4z" fill="currentColor" opacity=".9"/><rect x="11" y="15" width="42" height="8" rx="3" fill="currentColor"/><path d="M24 36c4-6 12-6 16 0-4 6-12 6-16 0z" fill="#fff" opacity=".7"/></svg><em>HOT</em>라떼</button>
         </div>
-        <label class="sw"><input type="checkbox" id="decaf"><span>디카페인<small>디카페인은 2잔으로 차감돼요</small></span></label>
-        <label class="sw"><input type="checkbox" id="guest"><span>손님 음료로 주문<small>내 한도에서 차감되지 않고 손님으로 정산돼요</small></span></label>
-        <div class="field hide" id="gbox" style="margin-top:12px"><label for="gnote">손님 정보 (필수)</label><input id="gnote" type="text" maxlength="100" placeholder="예: 협력사 김OO 과장"></div>
         <div class="msg" id="orderMsg"></div>
       </div>
+      <div class="card mine cart">
+        <div class="step">장바구니<span id="cartCnt"></span><button type="button" class="lnk hide" id="cartClear">비우기</button></div>
+        <ul id="cart"></ul>
+      </div>
       <div class="card mine">
-        <div class="step">오늘 내 주문<span>10분 안에는 직접 취소 가능</span></div>
+        <div class="step">오늘 우리 부서 주문<span>10분 안에는 취소 가능</span></div>
         <ul id="mine"></ul>
       </div>
       <div class="foot"><a href="#admin">관리자</a></div>
-      <div class="dock"><div><p id="sumLine">메뉴를 선택하세요<b>3,000원</b></p><button class="btn pri" id="submitBtn">주문</button></div></div>
+      <div class="dock"><div><p id="sumLine">장바구니가 비어 있어요<b>0원</b></p><button class="btn pri" id="submitBtn" disabled>주문하기</button></div></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </form>
   </section>
 
@@ -444,61 +473,107 @@ const md = d => d ? `${d.getMonth()+1}/${d.getDate()}` : '';
    직원 주문 화면
    ========================================================= */
 let cfg = {price:3000, limit:2, departments:[], employees:[]};
-let dept = Number(ls.get('cafe_dept')) || null, emp = Number(ls.get('cafe_emp')) || null, pin = ls.get('cafe_pin');
-let menu = null, temp = null, status = null;
+let dept = Number(ls.get('cafe_dept')) || null, orderer = Number(ls.get('cafe_orderer')) || null, pin = ls.get('cafe_pin');
+let emp = null;                 // 지금 담을 사람
+let stat = {};                  // 부서별 오늘 현황 {dept_id: {limit, used:{emp:n}, orders:[]}}
+let cart = []; try{ cart = JSON.parse(ls.get('cafe_cart')||'[]') || [] }catch{ cart = [] }
+const saveCart = () => ls.set('cafe_cart', cart.length ? JSON.stringify(cart) : null);
 
 function showOrderView(v){ for(const id of ['vLogin','vOrder','vDone']) $(id).classList.toggle('hide', id!==v); $('logout').classList.toggle('hide', v==='vLogin') }
-
 async function loadCfg(){ cfg = await rpc('get_config'); }
 const empById = id => cfg.employees.find(e => e.id===id);
-const units = () => $('decaf').checked ? 2 : 1;
+const deptById = id => cfg.departments.find(d => d.id===id);
 const isGuest = () => $('guest').checked;
+const unitsOf = it => it.decaf ? 2 : 1;
+const drink = o => `${o.temp||''} ${o.menu||'커피'}${o.decaf?' 디카페인':''}`.trim();
+const limitNow = () => stat[dept]?.limit ?? cfg.limit;
+const usedOf = id => { const e = empById(id), st = e && stat[e.dept_id]; return st ? (st.used[id]||0) : 0 };
+const cartOf = id => cart.filter(c => c.emp_id===id && !c.guest).reduce((s,c)=>s+unitsOf(c),0);
+
+let toastT;
+function toast(m, err){ const t = $('toast'); t.textContent = m; t.classList.toggle('err', !!err); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), 1800) }
 
 function renderDepts(){
   const list = cfg.departments.filter(d => d.active && !d.guest);
   if(!list.some(d => d.id===dept)) dept = null;
   $('depts').innerHTML = list.map(d => `<button type="button" data-id="${d.id}" aria-pressed="${d.id===dept}">${esc(d.name)}</button>`).join('');
-  renderNames();
+  renderOrderer(); renderNames(); loadStatus();
+}
+function renderOrderer(){
+  const groups = cfg.departments.filter(d => d.active && !d.guest).sort((a,b)=>(a.id===dept?-1:b.id===dept?1:0));
+  if(!empById(orderer)?.active) orderer = null;
+  $('orderer').innerHTML = `<option value="">주문을 모으는 분(본인) 선택</option>` + groups.map(d => {
+    const es = cfg.employees.filter(e => e.active && e.dept_id===d.id);
+    return es.length ? `<optgroup label="${esc(d.name)}">${es.map(e=>`<option value="${e.id}"${e.id===orderer?' selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  $('hello').textContent = orderer ? `${empById(orderer).name}님, 부서 주문을 담아 주세요` : '부서 주문을 한 번에 모아 주문해요';
 }
 function renderNames(){
-  const list = cfg.employees.filter(e => e.active && e.dept_id===dept);
+  const list = cfg.employees.filter(e => e.active && e.dept_id===dept), lim = limitNow(), ready = !!stat[dept];
   if(!list.some(e => e.id===emp)) emp = null;
-  $('names').innerHTML = dept ? (list.map(e => `<button type="button" data-id="${e.id}" aria-pressed="${e.id===emp}">${esc(e.name)}</button>`).join('') || '<p class="note">등록된 직원이 없습니다.</p>') : '<p class="note">부서를 먼저 선택하세요.</p>';
-  const me = empById(emp);
-  $('hello').textContent = me ? `${me.name}님, 무엇을 주문할까요?` : '오늘도 맛있는 커피 한 잔';
-  loadStatus();
+  $('limitNote').textContent = `1인 하루 ${lim}잔`;
+  $('names').innerHTML = dept ? (list.map(e => {
+    const n = usedOf(e.id) + cartOf(e.id), full = ready && n >= lim;
+    return `<button type="button" data-id="${e.id}" aria-pressed="${e.id===emp}" class="${full?'full':''}">${esc(e.name)}<small>${ready?`${n}/${lim}잔`:'…'}</small></button>`;
+  }).join('') || '<p class="note">등록된 직원이 없습니다.</p>') : '<p class="note">부서를 먼저 선택하세요.</p>';
+  renderPick();
+}
+function renderPick(){
+  const e = empById(emp), p = $('pick');
+  $('gbox').classList.toggle('hide', !isGuest());
+  $('menus').classList.toggle('wait', !e);
+  $('unit').textContent = `1잔 ${won(cfg.price)}`;
+  p.classList.toggle('on', !!e);
+  if(!e){ p.textContent = '성함을 먼저 선택하세요'; return }
+  const left = Math.max(0, limitNow() - usedOf(e.id) - cartOf(e.id));
+  p.textContent = isGuest() ? `${e.name}님 손님 음료 담기` : `${e.name}님 담기 · 오늘 ${left}잔 남음`;
 }
 async function loadStatus(){
-  status = null; renderRemain(); renderMine();
-  if(!emp) return;
-  const want = emp;
-  try{ const st = await rpc('my_status', {p_pin:pin, p_emp_id:emp}); if(want===emp){ status = st; renderRemain(); renderMine() } }
-  catch(e){ $('orderMsg').textContent = e.message }
+  renderMine();
+  if(!dept) return;
+  const d = dept;
+  try{ stat[d] = await rpc('dept_status', {p_pin:pin, p_dept_id:d}); if(d===dept){ renderNames(); renderMine() } }
+  catch(e){ $('orderMsg').textContent = e.message; if(/PIN/.test(e.message)) kickToLogin() }
 }
-function renderRemain(){
-  const r = $('remain');
-  if(!emp || !status){ r.classList.add('hide'); renderSum(); return }
-  const left = Math.max(0, status.limit - status.used);
-  r.classList.remove('hide'); r.classList.toggle('over', left===0);
-  r.innerHTML = `<span>${left ? `오늘 <b>${left}잔</b> 더 주문할 수 있어요` : '오늘 한도를 모두 사용했어요'}</span><span class="cups" aria-hidden="true">${Array.from({length:status.limit},(_,i)=>`<i class="${i<left?'':'off'}"></i>`).join('')}</span>`;
-  renderSum();
+function renderCart(){
+  const units = cart.reduce((s,c)=>s+unitsOf(c),0);
+  $('cartCnt').textContent = cart.length ? `${cart.length}건 · ${units}잔` : '';
+  $('cartClear').classList.toggle('hide', !cart.length);
+  $('cart').innerHTML = cart.length ? cart.map((c,i) => `<li><span><b>${esc(c.name)}</b> <small class="note">${esc(c.dept)}</small><br>${esc(drink(c))}${c.guest?` · 손님(${esc(c.guest)})`:''} · <b class="n">${unitsOf(c)}잔</b></span><button type="button" class="x" data-rm="${i}" aria-label="${esc(c.name)} ${esc(drink(c))} 빼기">×</button></li>`).join('')
+    + `<li class="tot"><span>합계 ${units}잔</span><span>${won(units*cfg.price)}</span></li>`
+    : '<li class="note">성함 → 메뉴를 누르면 여기에 담겨요.</li>';
+  $('sumLine').innerHTML = cart.length ? `장바구니 ${cart.length}건 · ${units}잔<b>${won(units*cfg.price)}</b>` : '장바구니가 비어 있어요<b>0원</b>';
+  $('submitBtn').disabled = !cart.length || sending;
+  $('submitBtn').textContent = cart.length ? `${units}잔 주문하기` : '주문하기';
 }
-function renderMenu(){
-  for(const b of $('menus').children) b.setAttribute('aria-pressed', b.dataset.m===menu);
-  for(const b of $('temps').children) b.setAttribute('aria-pressed', b.dataset.t===temp);
-  $('gbox').classList.toggle('hide', !isGuest());
-  renderSum();
+function renderMine(){
+  const st = stat[dept];
+  if(!dept){ $('mine').innerHTML = '<li class="note">부서를 선택하면 오늘 주문이 보여요.</li>'; return }
+  if(!st){ $('mine').innerHTML = '<li class="note">불러오는 중…</li>'; return }
+  $('mine').innerHTML = st.orders.length ? st.orders.map(o => {
+    const t = new Date(o.created_at), canCancel = Date.now()-t < 10*60e3;
+    return `<li><span><time>${pad(t.getHours())}:${pad(t.getMinutes())}</time><b>${esc(o.person)}</b> ${esc(drink(o))} · ${o.qty}잔${o.host?' · 손님':''}${o.orderer&&o.orderer!==o.person?` <small class="note">취합 ${esc(o.orderer)}</small>`:''}</span>${canCancel?`<button type="button" class="btn sm" data-cancel="${o.id}">취소</button>`:''}</li>`;
+  }).join('') : '<li class="note">오늘 주문이 없어요.</li>';
 }
-function overLimit(){ return !isGuest() && status && status.used + units() > status.limit }
-function renderSum(){
-  const u = units();
-  $('unit').textContent = `1잔 ${won(cfg.price)}`;
-  const label = menu ? `${temp||''} ${menu}${$('decaf').checked?' 디카페인':''}` : '메뉴를 선택하세요';
-  $('sumLine').innerHTML = `${esc(label.trim())} · ${isGuest()?'손님 · ':''}${u}잔 차감<b>${won(u*cfg.price)}</b>`;
-  const over = overLimit();
-  $('submitBtn').textContent = over ? '한도 초과' : '주문';
-  $('submitBtn').disabled = over;
+function addItem(m, t){
+  $('orderMsg').textContent = '';
+  const e = empById(emp);
+  if(!e){ toast('성함을 먼저 선택하세요', true); return }
+  const decaf = $('decaf').checked, guest = isGuest() ? $('gnote').value.trim() : '';
+  if(isGuest() && !guest){ $('gnote').focus(); toast('손님 정보를 입력하세요', true); return }
+  const it = {emp_id:e.id, name:e.name, dept_id:e.dept_id, dept:deptById(e.dept_id)?.name||'', menu:m, temp:t, decaf, guest};
+  if(!guest){
+    const lim = limitNow(), have = usedOf(e.id) + cartOf(e.id);
+    if(have + unitsOf(it) > lim){ toast(`${e.name}님은 오늘 ${have}잔 사용(담김 포함) · 하루 ${lim}잔까지`, true); return }
+  }
+  if(cart.length >= 60){ toast('한 번에 60잔까지 주문할 수 있어요', true); return }
+  cart.push(it); saveCart();
+  toast(`${e.name} · ${drink(it)} 담았어요`);
+  emp = null; $('decaf').checked = false; $('guest').checked = false; $('gnote').value = '';
+  renderNames(); renderCart();
 }
+function kickToLogin(){ ls.set('cafe_pin', null); pin = null; setTimeout(() => showOrderView('vLogin'), 1200) }
+
 /* PIN 키패드 */
 const PINMAX = 12;
 $('pad').innerHTML = [1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-k="${n}">${n}</button>`).join('') + `<button type="button" class="bk" data-k="bk" aria-label="지우기">지우기</button><button type="button" data-k="0">0</button><button class="go" aria-label="입장">입장</button>`;
@@ -518,22 +593,14 @@ addEventListener('keydown', e => {
 });
 renderDots();
 
-const drink = o => `${o.temp||''} ${o.menu||'커피'}${o.decaf?' 디카페인':''}`.trim();
-function renderMine(){
-  if(!emp){ $('mine').innerHTML = '<li class="note">성함을 선택하면 오늘 주문이 보여요.</li>'; return }
-  if(!status){ $('mine').innerHTML = '<li class="note">불러오는 중…</li>'; return }
-  $('mine').innerHTML = status.orders.length ? status.orders.map(o => {
-    const t = new Date(o.created_at), canCancel = Date.now()-t < 10*60e3;
-    return `<li><span><time>${pad(t.getHours())}:${pad(t.getMinutes())}</time>${esc(drink(o))} · <b>${o.qty}잔 차감</b>${o.host?' · 손님':''}</span>${canCancel?`<button type="button" class="btn sm" data-cancel="${o.id}">취소</button>`:''}</li>`;
-  }).join('') : '<li class="note">오늘 주문이 없어요.</li>';
-}
-
 async function enterOrder(){
   showOrderView('vOrder');
   const t = new Date();
   $('today').textContent = t.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
-  menu = null; temp = null; $('decaf').checked = false; $('guest').checked = false; $('gnote').value = ''; $('orderMsg').textContent = '';
-  renderDepts(); renderMenu();
+  emp = null; stat = {}; $('decaf').checked = false; $('guest').checked = false; $('gnote').value = ''; $('orderMsg').textContent = '';
+  // 명단에서 빠진 사람이 장바구니에 남아 있으면 정리
+  cart = cart.filter(c => empById(c.emp_id)?.active); saveCart();
+  renderDepts(); renderCart();
 }
 
 $('fLogin').addEventListener('submit', async e => {
@@ -547,49 +614,46 @@ $('fLogin').addEventListener('submit', async e => {
   }catch(err){ $('loginMsg').textContent = err.message }
 });
 $('logout').addEventListener('click', () => { pin = null; ls.set('cafe_pin', null); showOrderView('vLogin') });
-$('depts').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; dept = Number(b.dataset.id); ls.set('cafe_dept', dept); $('orderMsg').textContent=''; renderDepts() });
-$('names').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; emp = Number(b.dataset.id); ls.set('cafe_emp', emp); $('orderMsg').textContent=''; renderNames() });
-$('menus').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; menu = b.dataset.m; renderMenu() });
-$('temps').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; temp = b.dataset.t; renderMenu() });
-$('decaf').addEventListener('change', renderMenu);
-$('guest').addEventListener('change', renderMenu);
-$('doneBack').addEventListener('click', () => scrollTo(0,0));
+$('depts').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; dept = Number(b.dataset.id); ls.set('cafe_dept', dept); emp = null; $('orderMsg').textContent=''; renderDepts() });
+$('orderer').addEventListener('change', () => { orderer = Number($('orderer').value) || null; ls.set('cafe_orderer', orderer); renderOrderer() });
+$('names').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const id = Number(b.dataset.id); emp = emp===id ? null : id; $('orderMsg').textContent=''; renderNames() });
+$('menus').addEventListener('click', e => { const b = e.target.closest('button'); if(b) addItem(b.dataset.m, b.dataset.t) });
+$('decaf').addEventListener('change', renderPick);
+$('gnote').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); e.target.blur() } });
+$('guest').addEventListener('change', () => { renderPick(); if(isGuest()) $('gnote').focus() });
+$('cart').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if(!b) return; cart.splice(Number(b.dataset.rm),1); saveCart(); renderCart(); renderNames() });
+$('cartClear').addEventListener('click', () => { if(!confirm('장바구니를 모두 비울까요?')) return; cart = []; saveCart(); renderCart(); renderNames() });
 $('mine').addEventListener('click', async e => {
   const b = e.target.closest('[data-cancel]'); if(!b) return;
   if(!confirm('이 주문을 취소할까요?')) return;
-  try{ await rpc('cancel_order', {p_pin:pin, p_id:Number(b.dataset.cancel), p_emp_id:emp}); loadStatus() }
+  try{ await rpc('cancel_order_any', {p_pin:pin, p_id:Number(b.dataset.cancel)}); toast('취소했어요'); loadStatus() }
   catch(err){ $('orderMsg').textContent = err.message }
 });
 let sending = false;
 $('fOrder').addEventListener('submit', async e => {
-  e.preventDefault(); if(sending) return; $('orderMsg').textContent = '';
-  const fail = m => { $('orderMsg').textContent = m };
-  if(!dept) return fail('부서를 선택해 주세요.');
-  if(!emp) return fail('성함을 선택해 주세요.');
-  if(!menu) return fail('메뉴를 선택해 주세요.');
-  if(!temp) return fail('ICE / HOT을 선택해 주세요.');
-  if(isGuest() && !$('gnote').value.trim()){ $('gnote').focus(); return fail('손님 정보를 입력해 주세요.') }
-  if(overLimit()) return fail('오늘 주문 한도를 넘습니다.');
-  sending = true; $('submitBtn').disabled = true;
+  e.preventDefault(); if(sending || !cart.length) return; $('orderMsg').textContent = '';
+  const fail = m => { $('orderMsg').textContent = m; toast(m, true) };
+  if(!orderer){ $('orderer').focus(); return fail('취합자(주문하는 분)를 선택해 주세요.') }
+  const units = cart.reduce((s,c)=>s+unitsOf(c),0);
+  if(!confirm(`${cart.length}건 · ${units}잔 (${won(units*cfg.price)})을 주문할까요?`)) return;
+  sending = true; renderCart();
   try{
-    const o = await rpc('place_order', {p_pin:pin, p_emp_id:emp, p_menu:menu, p_temp:temp, p_decaf:$('decaf').checked, p_guest_note:isGuest()?$('gnote').value.trim():null});
-    const st = await rpc('my_status', {p_pin:pin, p_emp_id:emp}).catch(()=>null);
-    const left = st ? Math.max(0, st.limit-st.used) : null;
-    $('doneTitle').textContent = `${drink(o)} 주문 완료`;
-    const t = new Date(o.created_at);
+    const items = cart.map(c => ({emp_id:c.emp_id, menu:c.menu, temp:c.temp, decaf:c.decaf, guest:c.guest||null}));
+    const r = await rpc('place_orders', {p_pin:pin, p_orderer:orderer, p_items:items});
+    const done = cart; cart = []; saveCart();
+    const t = new Date(r.created_at);
+    $('doneTitle').textContent = `${r.count}건 주문 완료`;
     $('receipt').innerHTML = [
-      ['부서', o.host ? `손님 (${o.host})` : o.dept_name], ['성함', o.person],
-      ['시간', `${o.order_date.slice(5).replace('-','/')} ${pad(t.getHours())}:${pad(t.getMinutes())}`],
-      ...(o.note?[['손님',o.note]]:[]),
-      ...(left!==null && !o.host ? [['오늘 남은 잔', `${left}잔`]] : []),
-      [`${o.qty}잔 차감 × ${won(cfg.price)}`, won(o.qty*cfg.price)]
+      ['취합자', r.orderer], ['시간', `${r.order_date.slice(5).replace('-','/')} ${pad(t.getHours())}:${pad(t.getMinutes())}`],
+      ...done.map(c => [`${c.name}${c.guest?' (손님)':''}`, `${drink(c)} ${unitsOf(c)}잔`]),
+      [`${r.units}잔 × ${won(cfg.price)}`, won(r.units*cfg.price)]
     ].map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
-    showOrderView('vDone');
+    showOrderView('vDone'); scrollTo(0,0);
   }catch(err){
     fail(err.message);
-    if(/PIN/.test(err.message)){ ls.set('cafe_pin', null); pin = null; setTimeout(() => showOrderView('vLogin'), 1200) }
-    else loadStatus();
-  }finally{ sending = false; renderSum() }
+    if(/PIN/.test(err.message)) kickToLogin();
+    else { stat = {}; loadStatus() }
+  }finally{ sending = false; renderCart() }
 });
 $('doneBack').addEventListener('click', enterOrder);
 
@@ -644,8 +708,8 @@ function renderToday(){
     <div class="kpi"><span>오늘 차감 잔 수</span><b>${total}잔</b></div>
     <div class="kpi"><span>주문 건수</span><b>${todayRows.length}건</b></div>
     <div class="kpi"><span>주문한 사람</span><b>${people}명</b></div>`;
-  $('tToday').innerHTML = `<thead><tr><th>시간</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th class="l">메모</th><th></th></tr></thead><tbody>${
-    list.map(r => { const t = new Date(r.created_at); return `<tr class="${fresh.has(r.id)?'new':''}"><td>${r.source==='admin'?'수기':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td class="l">${esc(r.dept_name)}${r.host?` <small class="note">(${esc(r.host)})</small>`:''}</td><td class="l"><b>${esc(r.person)}</b></td><td class="l">${esc(r.menu?drink(r):'')}</td><td>${r.qty}</td><td class="l">${esc(r.note||'')}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="7">아직 오늘 주문이 없습니다.</td></tr>'
+  $('tToday').innerHTML = `<thead><tr><th>시간</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th class="l">취합자</th><th class="l">메모</th><th></th></tr></thead><tbody>${
+    list.map(r => { const t = new Date(r.created_at); return `<tr class="${fresh.has(r.id)?'new':''}"><td>${r.source==='admin'?'수기':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td class="l">${esc(r.dept_name)}${r.host?` <small class="note">(${esc(r.host)})</small>`:''}</td><td class="l"><b>${esc(r.person)}</b></td><td class="l">${esc(r.menu?drink(r):'')}</td><td>${r.qty}</td><td class="l">${esc(r.orderer||'')}</td><td class="l">${esc(r.note||'')}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="8">아직 오늘 주문이 없습니다.</td></tr>'
   }</tbody>`;
   const by = (f) => { const m = {}; for(const r of todayRows){ const k = f(r); m[k] = (m[k]||0)+r.qty } return Object.entries(m).sort((a,b)=>b[1]-a[1]) };
   const bar = (arr, color) => { const mx = Math.max(1, ...arr.map(x=>x[1])); return arr.map(([k,n]) => `<div class="r"><span>${esc(k)}</span><div class="t"><i style="width:${n/mx*100}%;background:${color}"></i></div><b>${n}잔 · ${won(n*price)}</b></div>`).join('') || '<p class="note">주문이 없습니다.</p>' };
@@ -733,9 +797,9 @@ function renderWeek(){
 
 function renderList(){
   const q = $('q').value.trim().toLowerCase(), price = cfg.price;
-  const list = rows.filter(r => !q || `${r.person} ${r.dept_name} ${drink(r)} ${r.note||''}`.toLowerCase().includes(q)).slice().reverse();
-  $('tList').innerHTML = `<thead><tr><th>날짜</th><th>시간</th><th>주차</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th>금액</th><th class="l">메모</th><th>경로</th><th></th></tr></thead><tbody>${
-    list.map(r => { const t = new Date(r.created_at); return `<tr><td>${r.order_date.slice(5).replace('-','/')} (${DOW[dowIdx(r.order_date)]})</td><td>${r.source==='admin'?'':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td>${weekNo(r.order_date)}주차</td><td class="l">${esc(r.dept_name)}</td><td class="l">${esc(r.person)}</td><td class="l">${esc(r.menu?drink(r):'')}</td><td><b>${r.qty}</b></td><td>${won(r.qty*price)}</td><td class="l">${esc(r.note||'')}</td><td>${r.source==='admin'?'수기':'QR'}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="11">내역이 없습니다.</td></tr>'
+  const list = rows.filter(r => !q || `${r.person} ${r.dept_name} ${drink(r)} ${r.note||''} ${r.orderer||''}`.toLowerCase().includes(q)).slice().reverse();
+  $('tList').innerHTML = `<thead><tr><th>날짜</th><th>시간</th><th>주차</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th>금액</th><th class="l">취합자</th><th class="l">메모</th><th>경로</th><th></th></tr></thead><tbody>${
+    list.map(r => { const t = new Date(r.created_at); return `<tr><td>${r.order_date.slice(5).replace('-','/')} (${DOW[dowIdx(r.order_date)]})</td><td>${r.source==='admin'?'':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td>${weekNo(r.order_date)}주차</td><td class="l">${esc(r.dept_name)}</td><td class="l">${esc(r.person)}</td><td class="l">${esc(r.menu?drink(r):'')}</td><td><b>${r.qty}</b></td><td>${won(r.qty*price)}</td><td class="l">${esc(r.orderer||'')}</td><td class="l">${esc(r.note||'')}</td><td>${r.source==='admin'?'수기':'QR'}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="12">내역이 없습니다.</td></tr>'
   }</tbody>`;
   $('addDept').innerHTML = cfg.departments.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
 }
@@ -789,8 +853,8 @@ function exportXlsx(){
   [...pm.values()].sort((a,b)=>depts.indexOf(a.d)-depts.indexOf(b.d)||a.p.localeCompare(b.p,'ko')).forEach(x=>{const s=x.w.reduce((a,b)=>a+b,0);s3.push([x.d,x.p,...x.w,s,s*price])});
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s3), '개인별');
   // 4. 상세 내역
-  const s4 = [['날짜','요일','주차','시간','부서','성명','메뉴','차감','금액','메모','경로']];
-  for(const r of rows){ const t = new Date(r.created_at); s4.push([r.order_date, DOW[dowIdx(r.order_date)], `${weekNo(r.order_date)}주차`, r.source==='admin'?'':`${pad(t.getHours())}:${pad(t.getMinutes())}`, r.dept_name, r.person, r.menu?drink(r):'', r.qty, r.qty*price, r.note||'', r.source==='admin'?'수기':'QR']) }
+  const s4 = [['날짜','요일','주차','시간','부서','성명','메뉴','차감','금액','취합자','메모','경로']];
+  for(const r of rows){ const t = new Date(r.created_at); s4.push([r.order_date, DOW[dowIdx(r.order_date)], `${weekNo(r.order_date)}주차`, r.source==='admin'?'':`${pad(t.getHours())}:${pad(t.getMinutes())}`, r.dept_name, r.person, r.menu?drink(r):'', r.qty, r.qty*price, r.orderer||'', r.note||'', r.source==='admin'?'수기':'QR']) }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), '상세내역');
   XLSX.writeFile(wb, `${y}${pad(m+1)}_카페로비_주문대장.xlsx`);
 }
