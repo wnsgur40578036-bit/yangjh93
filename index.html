@@ -165,6 +165,10 @@ td.z{color:var(--line)}
 .rows .t{height:12px;background:var(--soft);border-radius:99px;overflow:hidden}
 .rows .t i{display:block;height:100%;background:var(--brand);border-radius:99px}
 .rows .r b{text-align:right;font-variant-numeric:tabular-nums}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1fb36b;margin-left:4px;vertical-align:middle}
+.live.off{background:var(--line)}
+tr.new td{background:var(--tint)}
+@media(prefers-reduced-motion:no-preference){tr.new td{animation:flash 2.5s ease-out}@keyframes flash{from{background:#bfe8f7}}}
 .weeks{display:flex;flex-wrap:wrap;gap:6px}
 .weeks button{min-height:40px;padding:6px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600}
 .weeks button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -280,13 +284,29 @@ td.z{color:var(--line)}
       <span class="note" id="loadInfo"></span>
     </div>
     <div class="tabs" role="tablist">
-      <button role="tab" data-t="month" aria-selected="true">월간 대장</button>
+      <button role="tab" data-t="today" aria-selected="true">오늘 주문 <span class="live" id="liveDot"></span></button>
+      <button role="tab" data-t="month" aria-selected="false">월간 대장</button>
       <button role="tab" data-t="week" aria-selected="false">주차별 명단</button>
       <button role="tab" data-t="list" aria-selected="false">상세 내역</button>
       <button role="tab" data-t="set" aria-selected="false">설정 · QR</button>
     </div>
 
-    <section data-p="month">
+    <section data-p="today">
+      <div class="kpis" id="tKpis"></div>
+      <div class="grid2">
+        <div class="card">
+          <h2 class="s" id="tTitle">오늘 들어온 주문</h2>
+          <p class="note" style="margin:-6px 0 12px">모든 직원의 주문이 이곳에 모입니다. 20초마다 자동으로 새로 불러옵니다.</p>
+          <table class="stack" id="tToday"></table>
+        </div>
+        <div>
+          <div class="card"><h2 class="s">부서별 오늘</h2><div class="rows" id="tDept"></div></div>
+          <div class="card"><h2 class="s">메뉴별 오늘</h2><div class="rows" id="tMenu"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-p="month" class="hide">
       <div class="kpis" id="kpis"></div>
       <div class="grid2">
         <div class="card">
@@ -595,13 +615,54 @@ async function adminLoad(){
     await loadCfg();
     rows = await rpc('admin_orders', {p_pw:apw, p_from:ymd(new Date(y,m,1)), p_to:ymd(new Date(y,m+1,0))});
     $('loadInfo').textContent = `${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 기준`;
-    renderAll();
+    renderAll(); loadToday(); startLive();
   }catch(e){
     $('loadInfo').textContent = e.message;
     if(/비밀번호/.test(e.message)){ ss.set('cafe_apw', null); apw = null; showAdmin() }
   }
 }
 function renderAll(){ renderMonth(); renderWeek(); renderList(); renderSettings() }
+
+/* 오늘 주문 (실시간 취합) */
+let todayRows = [], seenIds = null, tickTimer = null;
+async function loadToday(){
+  const t = ymd(new Date());
+  try{
+    todayRows = await rpc('admin_orders', {p_pw:apw, p_from:t, p_to:t});
+    $('liveDot').classList.remove('off'); renderToday();
+  }catch(e){ $('liveDot').classList.add('off'); if(/비밀번호/.test(e.message)){ ss.set('cafe_apw', null); apw = null; showAdmin() } }
+}
+function renderToday(){
+  const price = cfg.price, list = todayRows.slice().reverse();
+  const total = todayRows.reduce((s,r)=>s+r.qty,0), people = new Set(todayRows.map(r=>r.dept_name+'|'+r.person)).size;
+  const fresh = seenIds ? new Set(list.filter(r=>!seenIds.has(r.id)).map(r=>r.id)) : new Set();
+  seenIds = new Set(todayRows.map(r=>r.id));
+  const now = new Date();
+  $('tTitle').textContent = `${now.getMonth()+1}월 ${now.getDate()}일 들어온 주문`;
+  $('tKpis').innerHTML = `
+    <div class="kpi"><span>오늘 정산 금액</span><b>${won(total*price)}</b><span>${total}잔 차감 × ${won(price)}</span></div>
+    <div class="kpi"><span>오늘 차감 잔 수</span><b>${total}잔</b></div>
+    <div class="kpi"><span>주문 건수</span><b>${todayRows.length}건</b></div>
+    <div class="kpi"><span>주문한 사람</span><b>${people}명</b></div>`;
+  $('tToday').innerHTML = `<thead><tr><th>시간</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th class="l">메모</th><th></th></tr></thead><tbody>${
+    list.map(r => { const t = new Date(r.created_at); return `<tr class="${fresh.has(r.id)?'new':''}"><td>${r.source==='admin'?'수기':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td class="l">${esc(r.dept_name)}${r.host?` <small class="note">(${esc(r.host)})</small>`:''}</td><td class="l"><b>${esc(r.person)}</b></td><td class="l">${esc(r.menu?drink(r):'')}</td><td>${r.qty}</td><td class="l">${esc(r.note||'')}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="7">아직 오늘 주문이 없습니다.</td></tr>'
+  }</tbody>`;
+  const by = (f) => { const m = {}; for(const r of todayRows){ const k = f(r); m[k] = (m[k]||0)+r.qty } return Object.entries(m).sort((a,b)=>b[1]-a[1]) };
+  const bar = (arr, color) => { const mx = Math.max(1, ...arr.map(x=>x[1])); return arr.map(([k,n]) => `<div class="r"><span>${esc(k)}</span><div class="t"><i style="width:${n/mx*100}%;background:${color}"></i></div><b>${n}잔 · ${won(n*price)}</b></div>`).join('') || '<p class="note">주문이 없습니다.</p>' };
+  $('tDept').innerHTML = bar(by(r=>r.dept_name), 'var(--brand)');
+  $('tMenu').innerHTML = bar(by(r=>drink(r)), 'var(--brand-l)');
+}
+async function tick(){
+  if(!apw || document.hidden || location.hash!=='#admin') return;
+  await loadToday();
+  const {y,m} = ym(), n = new Date();
+  if(y===n.getFullYear() && m===n.getMonth()){
+    try{ rows = await rpc('admin_orders', {p_pw:apw, p_from:ymd(new Date(y,m,1)), p_to:ymd(new Date(y,m+1,0))}); renderMonth(); renderWeek(); renderList();
+      $('loadInfo').textContent = `${n.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})} 자동 갱신`; }catch{}
+  }
+}
+function startLive(){ clearInterval(tickTimer); tickTimer = setInterval(tick, 20000) }
+document.addEventListener('visibilitychange', () => { if(!document.hidden) tick() });
 
 function agg(){
   const {y,m} = ym(), weeks = weeksOf(y,m), depts = deptNames();
@@ -746,7 +807,7 @@ $('fAdmin').addEventListener('submit', async e => {
     apw = $('apw').value; ss.set('cafe_apw', apw); $('apw').value = ''; showAdmin();
   }catch(err){ $('aMsg').textContent = err.message }
 });
-$('aLogout').addEventListener('click', () => { apw = null; ss.set('cafe_apw', null); showAdmin() });
+$('aLogout').addEventListener('click', () => { clearInterval(tickTimer); apw = null; ss.set('cafe_apw', null); showAdmin() });
 $('month').addEventListener('change', adminLoad);
 const shiftM = k => { const {y,m} = ym(), d = new Date(y, m+k, 1); $('month').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; adminLoad() };
 $('prevM').addEventListener('click', () => shiftM(-1));
@@ -760,6 +821,11 @@ document.querySelector('.tabs').addEventListener('click', e => {
 });
 $('weekBtns').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if(!b) return; curWeek = Number(b.dataset.w); renderWeek() });
 $('q').addEventListener('input', renderList);
+$('tToday').addEventListener('click', e => { if(e.target.closest('[data-del]')) $('tList').dispatchEvent(new CustomEvent('delreq',{detail:e.target.closest('[data-del]').dataset.del})) });
+$('tList').addEventListener('delreq', async e => {
+  if(!confirm('이 주문을 삭제할까요?')) return;
+  try{ await rpc('admin_delete_order', {p_pw:apw, p_id:Number(e.detail)}); adminLoad() }catch(err){ alert(err.message) }
+});
 $('tList').addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if(!b) return;
   if(!confirm('이 주문을 삭제할까요?')) return;
