@@ -191,6 +191,16 @@ td.z{color:var(--line)}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1fb36b;margin-left:4px;vertical-align:middle}
 .live.off{background:var(--line)}
 tr.new td{background:var(--tint)}
+.sumcard{margin-bottom:16px}
+.sumhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.sumhead h2{margin:0}.sumhead .sp{flex:1}
+@media(min-width:601px){table.sum td,table.sum th{padding:10px 12px}}
+table.sum th.m{min-width:92px}
+table.sum td.n b{display:inline-block;font-size:22px;line-height:1.1;font-weight:800;color:var(--ink)}
+table.sum td.n small{display:block;margin-top:2px;font-size:12px;color:#b45309;font-weight:700}
+table.sum td.d{font-weight:800;font-size:16px}
+table.sum td.ppl{white-space:normal;font-size:13px;color:var(--mute);min-width:200px;max-width:340px;line-height:1.5}
+table.sum tr.tot td.n b,table.sum tr.tot td.n small,table.sum tr.tot td.ppl{color:#fff}
+table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
 @media(prefers-reduced-motion:no-preference){tr.new td{animation:flash 2.5s ease-out}@keyframes flash{from{background:#bfe8f7}}}
 .weeks{display:flex;flex-wrap:wrap;gap:6px}
 .weeks button{min-height:40px;padding:6px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600}
@@ -322,6 +332,10 @@ tr.new td{background:var(--tint)}
 
     <section data-p="today">
       <div class="kpis" id="tKpis"></div>
+      <div class="card sumcard">
+        <div class="sumhead"><h2 class="s">부서별 취합표</h2><span class="note" id="tSumNote"></span><span class="sp"></span><button class="btn sm" id="tCopy" type="button">카페 전달용 복사</button></div>
+        <div class="scroll"><table class="stack sum" id="tSum"></table></div>
+      </div>
       <div class="grid2">
         <div class="card">
           <h2 class="s" id="tTitle">오늘 들어온 주문</h2>
@@ -329,7 +343,6 @@ tr.new td{background:var(--tint)}
           <table class="stack" id="tToday"></table>
         </div>
         <div>
-          <div class="card"><h2 class="s">부서별 오늘</h2><div class="rows" id="tDept"></div></div>
           <div class="card"><h2 class="s">메뉴별 오늘</h2><div class="rows" id="tMenu"></div></div>
         </div>
       </div>
@@ -713,9 +726,39 @@ function renderToday(){
   }</tbody>`;
   const by = (f) => { const m = {}; for(const r of todayRows){ const k = f(r); m[k] = (m[k]||0)+r.qty } return Object.entries(m).sort((a,b)=>b[1]-a[1]) };
   const bar = (arr, color) => { const mx = Math.max(1, ...arr.map(x=>x[1])); return arr.map(([k,n]) => `<div class="r"><span>${esc(k)}</span><div class="t"><i style="width:${n/mx*100}%;background:${color}"></i></div><b>${n}잔 · ${won(n*price)}</b></div>`).join('') || '<p class="note">주문이 없습니다.</p>' };
-  $('tDept').innerHTML = bar(by(r=>r.dept_name), 'var(--brand)');
+  renderSum();
   $('tMenu').innerHTML = bar(by(r=>drink(r)), 'var(--brand-l)');
 }
+const SUM_COLS = [['아메리카노','ICE'],['아메리카노','HOT'],['라떼','ICE'],['라떼','HOT']];
+let sumText = '';
+function renderSum(){
+  const price = cfg.price, order = deptNames();
+  const g = new Map();
+  for(const r of todayRows){
+    const k = r.dept_name; if(!g.has(k)) g.set(k, {d:k, c:SUM_COLS.map(()=>({n:0,dc:0})), etc:{}, cups:0, units:0, who:[]});
+    const x = g.get(k), i = SUM_COLS.findIndex(([m,t]) => m===r.menu && t===r.temp);
+    if(i>=0){ x.c[i].n++; if(r.decaf) x.c[i].dc++ } else { const e = r.menu ? drink(r) : `기타(${r.qty}잔)`; x.etc[e] = (x.etc[e]||0)+1 }
+    x.cups++; x.units += r.qty;
+    x.who.push(`${r.person}${r.host?`(${r.host})`:''}`);
+  }
+  const list = [...g.values()].sort((a,b) => (a.d==='손님')-(b.d==='손님') || order.indexOf(a.d)-order.indexOf(b.d));
+  const tot = {c:SUM_COLS.map((_,i)=>({n:list.reduce((s,x)=>s+x.c[i].n,0), dc:list.reduce((s,x)=>s+x.c[i].dc,0)})), cups:list.reduce((s,x)=>s+x.cups,0), units:list.reduce((s,x)=>s+x.units,0)};
+  const cell = c => c.n ? `<td class="n"><b>${c.n}</b>${c.dc?`<small>디카 ${c.dc}</small>`:''}</td>` : '<td class="n z">–</td>';
+  const uniq = a => { const m = {}; for(const w of a) m[w] = (m[w]||0)+1; return Object.entries(m).map(([w,n]) => n>1?`${w}×${n}`:w).join(', ') };
+  const etc = x => Object.entries(x.etc).map(([k,n])=>`${k} ${n}`).join(', ');
+  $('tSumNote').textContent = list.length ? `${list.length}개 부서 · ${tot.cups}잔` : '';
+  $('tSum').innerHTML = `<thead><tr><th class="l">부서</th>${SUM_COLS.map(([m,t])=>`<th class="m ${t.toLowerCase()}">${t} ${m}</th>`).join('')}<th>잔 수</th><th>차감</th><th>금액</th><th class="l">주문한 분</th></tr></thead><tbody>${
+    list.map(x => `<tr><td class="l d">${esc(x.d)}</td>${x.c.map(cell).join('')}<td class="n"><b>${x.cups}</b></td><td>${x.units}</td><td>${won(x.units*price)}</td><td class="l ppl">${esc(uniq(x.who))}${etc(x)?`<br>${esc(etc(x))}`:''}</td></tr>`).join('')
+    || `<tr><td colspan="${SUM_COLS.length+5}">아직 오늘 주문이 없습니다.</td></tr>`
+  }</tbody>${list.length ? `<tfoot><tr class="tot"><td class="l d">합계</td>${tot.c.map(cell).join('')}<td class="n"><b>${tot.cups}</b></td><td>${tot.units}</td><td>${won(tot.units*price)}</td><td class="l ppl"></td></tr></tfoot>` : ''}`;
+  const n = new Date(), line = c => SUM_COLS.map(([m,t],i)=>c[i].n?`${t} ${m} ${c[i].n}${c[i].dc?`(디카 ${c[i].dc})`:''}`:'').filter(Boolean);
+  sumText = list.length ? [`[카페로비 ${n.getMonth()+1}/${n.getDate()} 주문]`, ...list.map(x => `■ ${x.d} ${x.cups}잔: ${[...line(x.c), etc(x)].filter(Boolean).join(', ')}`), `합계 ${tot.cups}잔 · ${[...line(tot.c)].join(', ')}`, `정산 ${tot.units}잔 차감 ${won(tot.units*price)}`].join('\n') : '';
+}
+$('tCopy').addEventListener('click', async () => {
+  if(!sumText){ alert('오늘 주문이 없습니다.'); return }
+  try{ await navigator.clipboard.writeText(sumText); $('tCopy').textContent = '복사됨 ✓'; setTimeout(()=>$('tCopy').textContent='카페 전달용 복사', 1500) }
+  catch{ prompt('아래 내용을 복사하세요', sumText) }
+});
 async function tick(){
   if(!apw || document.hidden || location.hash!=='#admin') return;
   await loadToday();
