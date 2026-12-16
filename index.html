@@ -213,7 +213,9 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
 .weeks button{min-height:40px;padding:6px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600}
 .weeks button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:end}
-.dl{display:grid;grid-template-columns:minmax(0,1fr) 80px 96px auto;gap:8px;align-items:center;margin-bottom:8px}
+.dl,.el{display:grid;grid-template-columns:minmax(0,1fr) 80px 96px auto;gap:8px;align-items:center;margin-bottom:8px}
+.el{grid-template-columns:minmax(0,1fr) 150px 70px 90px auto}
+@media(max-width:600px){.el{grid-template-columns:1fr 1fr}.el input:first-child{grid-column:1/-1}}
 .qrbox{display:flex;flex-wrap:wrap;gap:24px;align-items:center}
 #qr{background:#fff;padding:14px;border-radius:14px;border:1px solid var(--line);width:max-content}
 @media print{body *{visibility:hidden}#poster,#poster *{visibility:visible}#poster{position:fixed;inset:0;display:flex!important}}
@@ -424,9 +426,9 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
       </div>
       <div class="card">
         <h2 class="s">직원 명단</h2>
-        <p class="note" style="margin-top:-6px">주문 화면에는 여기 등록된 직원만 성함으로 표시됩니다. 퇴사자는 ‘숨김’으로 바꾸세요.</p>
+        <p class="note" style="margin-top:-6px">주문 화면에는 여기 등록된 직원만 성함으로 표시됩니다. 퇴사자는 ‘숨김’으로, 부서를 옮길 때는 ‘부서’를 바꾸고 저장하세요. (예: 현장 → 본사 발령 시 건설사업부로)</p>
         <div class="tools"><select id="empDept" style="max-width:240px" aria-label="부서"></select><span class="note" id="empCount"></span></div>
-        <div class="dl note"><span>성함</span><span>순서</span><span>사용</span><span></span></div>
+        <div class="el note"><span>성함</span><span>부서</span><span>순서</span><span>사용</span><span></span></div>
         <div id="empList"></div>
         <button class="btn sm" id="empAdd" type="button">+ 직원 추가</button>
         <div class="msg" id="empMsg"></div>
@@ -896,16 +898,17 @@ function renderList(){
 function renderSettings(){
   $('price').value = cfg.price; $('limit').value = cfg.limit;
   const ed = $('empDept'), keep = Number(ed.value) || cfg.departments.find(d=>!d.guest)?.id;
-  ed.innerHTML = cfg.departments.filter(d=>!d.guest).map(d => `<option value="${d.id}"${d.id===keep?' selected':''}>${esc(d.name)}</option>`).join('');
+  ed.innerHTML = deptOpts(keep);
   renderEmps();
   $('deptList').innerHTML = cfg.departments.map(d => `<div class="dl" data-id="${d.id}"><input type="text" value="${esc(d.name)}" aria-label="부서명"><input type="number" value="${d.sort}" aria-label="순서"><select aria-label="사용"><option value="1"${d.active?' selected':''}>사용</option><option value="0"${d.active?'':' selected'}>숨김</option></select><button class="btn sm" type="button" data-save>저장</button></div>`).join('');
   if(!$('qrUrl').value) $('qrUrl').value = location.href.split('#')[0];
   makeQR();
 }
+const deptOpts = sel => cfg.departments.filter(d=>!d.guest).map(d => `<option value="${d.id}"${d.id===sel?' selected':''}>${esc(d.name)}${d.active?'':' (숨김)'}</option>`).join('');
 function renderEmps(){
   const did = Number($('empDept').value), list = cfg.employees.filter(e => e.dept_id===did);
   $('empCount').textContent = `${list.filter(e=>e.active).length}명 사용 중`;
-  $('empList').innerHTML = list.map(e => `<div class="dl" data-id="${e.id}"><input type="text" value="${esc(e.name)}" aria-label="성함"><input type="number" value="${e.sort}" aria-label="순서"><select aria-label="사용"><option value="1"${e.active?' selected':''}>사용</option><option value="0"${e.active?'':' selected'}>숨김</option></select><button class="btn sm" type="button" data-esave>저장</button></div>`).join('');
+  $('empList').innerHTML = list.map(e => `<div class="el" data-id="${e.id}"><input type="text" value="${esc(e.name)}" aria-label="성함"><select aria-label="부서" data-dept>${deptOpts(e.dept_id)}</select><input type="number" value="${e.sort}" aria-label="순서"><select aria-label="사용"><option value="1"${e.active?' selected':''}>사용</option><option value="0"${e.active?'':' selected'}>숨김</option></select><button class="btn sm" type="button" data-esave>저장</button></div>`).join('');
 }
 function makeQR(){
   const url = $('qrUrl').value.trim(); if(!url || !window.QRCode) return;
@@ -1009,14 +1012,21 @@ $('saveApw').addEventListener('click', async () => { const v = $('newApw').value
 $('qrMake').addEventListener('click', makeQR);
 $('empDept').addEventListener('change', renderEmps);
 $('empAdd').addEventListener('click', () => {
-  const div = document.createElement('div'); div.className = 'dl';
-  div.innerHTML = `<input type="text" placeholder="성함" aria-label="성함"><input type="number" value="${$('empList').children.length+1}" aria-label="순서"><select aria-label="사용"><option value="1">사용</option><option value="0">숨김</option></select><button class="btn sm pri" type="button" data-esave>저장</button>`;
+  const div = document.createElement('div'); div.className = 'el';
+  div.innerHTML = `<input type="text" placeholder="성함" aria-label="성함"><select aria-label="부서" data-dept>${deptOpts(Number($('empDept').value))}</select><input type="number" value="${$('empList').children.length+1}" aria-label="순서"><select aria-label="사용"><option value="1">사용</option><option value="0">숨김</option></select><button class="btn sm pri" type="button" data-esave>저장</button>`;
   $('empList').append(div); div.querySelector('input').focus();
+});
+$('empList').addEventListener('change', e => {
+  if(!e.target.matches('[data-dept]')) return;
+  const d = deptById(Number(e.target.value)), use = e.target.closest('.el').querySelectorAll('select')[1];
+  if(d?.active && use.value==='0') use.value = '1';   // 사용 중인 부서로 옮기면 '사용'으로
 });
 $('empList').addEventListener('click', async e => {
   const b = e.target.closest('[data-esave]'); if(!b) return;
-  const row = b.closest('.dl'), [n, s, a] = row.querySelectorAll('input,select'), id = row.dataset.id;
-  try{ await rpc('admin_save_emp', {p_pw:apw, p_id:id?Number(id):null, p_dept_id:Number($('empDept').value), p_name:n.value, p_sort:Number(s.value)||0, p_active:a.value==='1'}); $('empMsg').textContent = `${n.value.trim()} 님을 저장했습니다.`; await loadCfg(); renderEmps() }
+  const row = b.closest('.el'), [n, dsel, s, a] = row.querySelectorAll('input,select'), id = row.dataset.id;
+  const to = Number(dsel.value), moved = to !== Number($('empDept').value);
+  try{ await rpc('admin_save_emp', {p_pw:apw, p_id:id?Number(id):null, p_dept_id:to, p_name:n.value, p_sort:Number(s.value)||0, p_active:a.value==='1'});
+    $('empMsg').textContent = moved ? `${n.value.trim()} 님을 ${deptById(to)?.name||''}(으)로 옮겼습니다.` : `${n.value.trim()} 님을 저장했습니다.`; await loadCfg(); renderEmps() }
   catch(err){ $('empMsg').textContent = err.message }
 });
 $('saveLimit').addEventListener('click', async () => { if(await setting('daily_limit', $('limit').value, '1인 하루 한도를 저장했습니다.')) adminLoad() });
