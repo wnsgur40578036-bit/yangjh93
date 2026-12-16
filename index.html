@@ -252,7 +252,7 @@ tr.new td{background:var(--tint)}
         <div class="pick" id="pick">성함을 먼저 선택하세요</div>
         <div class="opts">
           <label class="sw"><input type="checkbox" id="decaf"><span>디카페인<small>2잔 차감</small></span></label>
-          <label class="sw"><input type="checkbox" id="guest"><span>손님 음료<small>한도 차감 없음</small></span></label>
+          <label class="sw"><input type="checkbox" id="guest"><span>손님 음료<small>담는 분 한도에서 차감</small></span></label>
         </div>
         <div class="field hide" id="gbox" style="margin:0 0 12px"><label for="gnote">손님 정보 (필수)</label><input id="gnote" type="text" maxlength="100" placeholder="예: 협력사 김OO 과장"></div>
         <div class="menus menus4" id="menus" role="group" aria-label="메뉴">
@@ -488,7 +488,7 @@ const unitsOf = it => it.decaf ? 2 : 1;
 const drink = o => `${o.temp||''} ${o.menu||'커피'}${o.decaf?' 디카페인':''}`.trim();
 const limitNow = () => stat[dept]?.limit ?? cfg.limit;
 const usedOf = id => { const e = empById(id), st = e && stat[e.dept_id]; return st ? (st.used[id]||0) : 0 };
-const cartOf = id => cart.filter(c => c.emp_id===id && !c.guest).reduce((s,c)=>s+unitsOf(c),0);
+const cartOf = id => cart.filter(c => c.emp_id===id).reduce((s,c)=>s+unitsOf(c),0);
 
 let toastT;
 function toast(m, err){ const t = $('toast'); t.textContent = m; t.classList.toggle('err', !!err); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), 1800) }
@@ -526,7 +526,7 @@ function renderPick(){
   p.classList.toggle('on', !!e);
   if(!e){ p.textContent = '성함을 먼저 선택하세요'; return }
   const left = Math.max(0, limitNow() - usedOf(e.id) - cartOf(e.id));
-  p.textContent = isGuest() ? `${e.name}님 손님 음료 담기` : `${e.name}님 담기 · 오늘 ${left}잔 남음`;
+  p.textContent = `${e.name}님${isGuest()?' 손님 음료':''} 담기 · 오늘 ${left}잔 남음`;
 }
 async function loadStatus(){
   renderMine();
@@ -562,7 +562,7 @@ function addItem(m, t){
   const decaf = $('decaf').checked, guest = isGuest() ? $('gnote').value.trim() : '';
   if(isGuest() && !guest){ $('gnote').focus(); toast('손님 정보를 입력하세요', true); return }
   const it = {emp_id:e.id, name:e.name, dept_id:e.dept_id, dept:deptById(e.dept_id)?.name||'', menu:m, temp:t, decaf, guest};
-  if(!guest){
+  {
     const lim = limitNow(), have = usedOf(e.id) + cartOf(e.id);
     if(have + unitsOf(it) > lim){ toast(`${e.name}님은 오늘 ${have}잔 사용(담김 포함) · 하루 ${lim}잔까지`, true); return }
   }
