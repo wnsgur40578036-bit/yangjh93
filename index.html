@@ -186,6 +186,19 @@ input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 4px #0097cd2
 .kpi:first-child span{color:#ffffffd0}
 .kpi:first-child b{font-size:42px}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:first-child{grid-column:1/-1}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .h{text-align:center;font-size:13px;font-weight:700;color:var(--mute);padding:4px 0}
+.cal .h.sun,.cal button.sun .dn{color:#d9542b}.cal .h.sat,.cal button.sat .dn{color:#0079a6}
+.cal button{min-height:68px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 8px;text-align:left;display:flex;flex-direction:column;gap:2px;font:inherit;cursor:pointer}
+.cal button .dn{font-weight:800;font-size:15px;color:var(--ink)}
+.cal button b{font-size:15px;color:var(--brand)}.cal button small{font-size:12px;color:var(--mute)}
+.cal button.none b{color:var(--line);font-weight:600}
+.cal button.today{border-color:var(--brand-l)}
+.cal button[aria-pressed=true]{background:var(--brand);border-color:var(--brand)}
+.cal button[aria-pressed=true] *{color:#fff!important}
+.cal .pad{min-height:0}
+@media(max-width:600px){.cal button{min-height:54px;padding:4px 5px}.cal button small{display:none}}
+.tools select#day{width:auto;min-height:40px;font-weight:700}
 .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:960px){.grid2{grid-template-columns:minmax(0,1fr)}}
 h2.s{font-size:18px;margin:0 0 14px}
@@ -360,6 +373,7 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
       <button class="btn sm" id="prevM" type="button" aria-label="이전 달">‹</button>
       <input type="month" id="month">
       <button class="btn sm" id="nextM" type="button" aria-label="다음 달">›</button>
+      <select id="day" aria-label="일자 선택"><option value="">전체 일자</option></select>
       <button class="btn sm" id="reload" type="button">새로고침</button>
       <button class="btn sm pri" id="xlsx" type="button">엑셀 다운로드</button>
       <button class="btn sm" id="alarmBtn" type="button" aria-pressed="false">🔔 주문 알림</button>
@@ -367,6 +381,7 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
     </div>
     <div class="tabs" role="tablist">
       <button role="tab" data-t="today" aria-selected="true">오늘 주문 <span class="live" id="liveDot"></span><span class="newcnt hide" id="newCnt"></span></button>
+      <button role="tab" data-t="day" aria-selected="false">일자별</button>
       <button role="tab" data-t="month" aria-selected="false">월간 대장</button>
       <button role="tab" data-t="week" aria-selected="false">주차별 명단</button>
       <button role="tab" data-t="list" aria-selected="false">상세 내역</button>
@@ -387,6 +402,24 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
         </div>
         <div>
           <div class="card"><h2 class="s">메뉴별 오늘</h2><div class="rows" id="tMenu"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-p="day" class="hide">
+      <div class="card">
+        <div class="sumhead"><h2 class="s" id="calTitle">일자 선택</h2><span class="note">날짜를 누르면 그날 주문을 볼 수 있어요</span></div>
+        <div class="cal" id="cal"></div>
+      </div>
+      <div id="dayBody">
+        <div class="kpis" id="dKpis"></div>
+        <div class="card sumcard">
+          <div class="sumhead"><h2 class="s" id="dSumTitle">부서별 취합표</h2><span class="note" id="dSumNote"></span><span class="sp"></span><button class="btn sm" id="dCopy" type="button">카페 전달용 복사</button></div>
+          <div class="scroll"><table class="stack sum" id="dSum"></table></div>
+        </div>
+        <div class="card">
+          <h2 class="s" id="dTitle">주문 내역</h2>
+          <table class="stack" id="dList"></table>
         </div>
       </div>
     </section>
@@ -428,7 +461,7 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
         </form>
       </div>
       <div class="card">
-        <div class="tools"><input type="text" id="q" placeholder="이름·부서·메모 검색" style="max-width:320px"></div>
+        <div class="tools"><input type="text" id="q" placeholder="이름·부서·메모 검색" style="max-width:320px"><span class="note hide" id="qDay"></span><button class="btn sm hide" id="qDayAll" type="button">월 전체 보기</button></div>
         <table class="stack" id="tList"></table>
       </div>
     </section>
@@ -781,7 +814,7 @@ async function adminLoad(){
     if(/비밀번호/.test(e.message)){ ss.set('cafe_apw', null); apw = null; showAdmin() }
   }
 }
-function renderAll(){ renderMonth(); renderWeek(); renderList(); renderSettings() }
+function renderAll(){ renderMonth(); renderWeek(); renderDay(); renderList(); renderSettings() }
 
 /* 오늘 주문 (실시간 취합) */
 let todayRows = [], seenIds = null, tickTimer = null;
@@ -814,12 +847,55 @@ function renderToday(){
   renderSum();
   $('tMenu').innerHTML = bar(by(r=>drink(r)), 'var(--brand-l)');
 }
+/* 일자별 */
+let selDay = '', daySumText = '';
+const KDOW = ['일','월','화','수','목','금','토'];
+function dayRows(d){ return rows.filter(r => r.order_date === d) }
+function renderDaySelect(){
+  const {y,m} = ym(), last = new Date(y,m+1,0).getDate(), cups = {};
+  for(const r of rows){ cups[r.order_date] = (cups[r.order_date]||0) + 1 }
+  if(selDay && !selDay.startsWith(`${y}-${pad(m+1)}`)) selDay = '';
+  const opts = ['<option value="">전체 일자</option>'];
+  for(let i=1;i<=last;i++){ const d = new Date(y,m,i), k = ymd(d); opts.push(`<option value="${k}">${m+1}/${i} (${KDOW[d.getDay()]})${cups[k]?` · ${cups[k]}잔`:''}</option>`) }
+  $('day').innerHTML = opts.join(''); $('day').value = selDay;
+}
+function renderDay(){
+  renderDaySelect();
+  const {y,m} = ym(), price = cfg.price, last = new Date(y,m+1,0).getDate(), today = ymd(new Date()), by = {};
+  for(const r of rows){ const x = by[r.order_date] ||= {c:0,u:0}; x.c++; x.u += r.qty }
+  $('calTitle').textContent = `${y}년 ${m+1}월`;
+  const cells = KDOW.map((w,i) => `<div class="h${i===0?' sun':i===6?' sat':''}">${w}</div>`);
+  for(let i=0;i<new Date(y,m,1).getDay();i++) cells.push('<div class="pad"></div>');
+  for(let i=1;i<=last;i++){
+    const d = new Date(y,m,i), k = ymd(d), x = by[k], wd = d.getDay();
+    cells.push(`<button type="button" data-day="${k}" aria-pressed="${k===selDay}" class="${[x?'':'none', k===today?'today':'', wd===0?'sun':wd===6?'sat':''].join(' ')}"><span class="dn">${i}</span><b>${x?`${x.c}잔`:'–'}</b>${x?`<small>${won(x.u*price)}</small>`:''}</button>`);
+  }
+  $('cal').innerHTML = cells.join('');
+  $('dayBody').classList.toggle('hide', !selDay);
+  if(!selDay) return;
+  const rs = dayRows(selDay), d = pd(selDay), total = rs.reduce((a,r)=>a+r.qty,0), people = new Set(rs.map(r=>r.dept_name+'|'+r.person)).size;
+  const label = `${d.getMonth()+1}월 ${d.getDate()}일 (${KDOW[d.getDay()]})`;
+  $('dKpis').innerHTML = `
+    <div class="kpi"><span>${label} 정산 금액</span><b>${won(total*price)}</b><span>${total}잔 차감 × ${won(price)}</span></div>
+    <div class="kpi"><span>차감 잔 수</span><b>${total}잔</b></div>
+    <div class="kpi"><span>주문 건수</span><b>${rs.length}건</b></div>
+    <div class="kpi"><span>주문한 사람</span><b>${people}명</b></div>`;
+  const o = sumOf(rs, d); $('dSumTitle').textContent = `${label} 부서별 취합표`; $('dSumNote').textContent = o.note; $('dSum').innerHTML = o.html; daySumText = o.text;
+  $('dTitle').textContent = `${label} 주문 내역`;
+  $('dList').innerHTML = `<thead><tr><th>시간</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th class="l">취합자</th><th class="l">메모</th><th></th></tr></thead><tbody>${
+    rs.slice().reverse().map(r => { const t = new Date(r.created_at); return `<tr><td>${r.source==='admin'?'수기':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td class="l">${esc(r.dept_name)}${r.host?` <small class="note">(${esc(r.host)})</small>`:''}</td><td class="l"><b>${esc(r.person)}</b></td><td class="l">${esc(r.menu?drink(r):'')}</td><td>${r.qty}</td><td class="l">${esc(ordr(r))}</td><td class="l">${esc(r.note||'')}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="8">이 날은 주문이 없습니다.</td></tr>'
+  }</tbody>`;
+}
+function pickDay(k, go){
+  selDay = k || ''; renderDay(); renderList();
+  if(go && selDay) document.querySelector('.tabs [data-t="day"]').click();
+}
 const SUM_COLS = [['아메리카노','ICE'],['아메리카노','HOT'],['라떼','ICE'],['라떼','HOT']];
 let sumText = '';
-function renderSum(){
+function sumOf(src, n){
   const price = cfg.price, order = deptNames();
   const g = new Map();
-  for(const r of todayRows){
+  for(const r of src){
     const k = r.dept_name; if(!g.has(k)) g.set(k, {d:k, c:SUM_COLS.map(()=>({n:0,dc:0})), etc:{}, cups:0, units:0, who:[], call:new Map()});
     const x = g.get(k), i = SUM_COLS.findIndex(([m,t]) => m===r.menu && t===r.temp);
     if(i>=0){ x.c[i].n++; if(r.decaf) x.c[i].dc++ } else { const e = r.menu ? drink(r) : `기타(${r.qty}잔)`; x.etc[e] = (x.etc[e]||0)+1 }
@@ -832,14 +908,16 @@ function renderSum(){
   const cell = c => c.n ? `<td class="n"><b>${c.n}</b>${c.dc?`<small>디카 ${c.dc}</small>`:''}</td>` : '<td class="n z">–</td>';
   const uniq = a => { const m = {}; for(const w of a) m[w] = (m[w]||0)+1; return Object.entries(m).map(([w,n]) => n>1?`${w}×${n}`:w).join(', ') };
   const etc = x => Object.entries(x.etc).map(([k,n])=>`${k} ${n}`).join(', ');
-  $('tSumNote').textContent = list.length ? `${list.length}개 부서 · ${tot.cups}잔` : '';
-  $('tSum').innerHTML = `<thead><tr><th class="l">부서</th>${SUM_COLS.map(([m,t])=>`<th class="m ${t.toLowerCase()}">${t} ${m}</th>`).join('')}<th>잔 수</th><th>차감</th><th>금액</th><th class="l">주문한 분</th></tr></thead><tbody>${
+  const note = list.length ? `${list.length}개 부서 · ${tot.cups}잔` : '';
+  const html = `<thead><tr><th class="l">부서</th>${SUM_COLS.map(([m,t])=>`<th class="m ${t.toLowerCase()}">${t} ${m}</th>`).join('')}<th>잔 수</th><th>차감</th><th>금액</th><th class="l">주문한 분</th></tr></thead><tbody>${
     list.map(x => `<tr><td class="l d">${esc(x.d)}</td>${x.c.map(cell).join('')}<td class="n"><b>${x.cups}</b></td><td>${x.units}</td><td>${won(x.units*price)}</td><td class="l ppl">${esc(uniq(x.who))}${etc(x)?`<br>${esc(etc(x))}`:''}${x.call.size?`<br><small class="note">📣 호출: ${esc([...x.call.values()].join(', '))}</small>`:''}</td></tr>`).join('')
     || `<tr><td colspan="${SUM_COLS.length+5}">아직 오늘 주문이 없습니다.</td></tr>`
   }</tbody>${list.length ? `<tfoot><tr class="tot"><td class="l d">합계</td>${tot.c.map(cell).join('')}<td class="n"><b>${tot.cups}</b></td><td>${tot.units}</td><td>${won(tot.units*price)}</td><td class="l ppl"></td></tr></tfoot>` : ''}`;
-  const n = new Date(), line = c => SUM_COLS.map(([m,t],i)=>c[i].n?`${t} ${m} ${c[i].n}${c[i].dc?`(디카 ${c[i].dc})`:''}`:'').filter(Boolean);
-  sumText = list.length ? [`[카페로비 ${n.getMonth()+1}/${n.getDate()} 주문]`, ...list.map(x => `■ ${x.d} ${x.cups}잔: ${[...line(x.c), etc(x)].filter(Boolean).join(', ')}${x.call.size?` / 호출: ${[...x.call.values()].join(', ')}`:''}`), `합계 ${tot.cups}잔 · ${[...line(tot.c)].join(', ')}`, `정산 ${tot.units}잔 차감 ${won(tot.units*price)}`].join('\n') : '';
+  const line = c => SUM_COLS.map(([m,t],i)=>c[i].n?`${t} ${m} ${c[i].n}${c[i].dc?`(디카 ${c[i].dc})`:''}`:'').filter(Boolean);
+  const text = list.length ? [`[카페로비 ${n.getMonth()+1}/${n.getDate()} 주문]`, ...list.map(x => `■ ${x.d} ${x.cups}잔: ${[...line(x.c), etc(x)].filter(Boolean).join(', ')}${x.call.size?` / 호출: ${[...x.call.values()].join(', ')}`:''}`), `합계 ${tot.cups}잔 · ${[...line(tot.c)].join(', ')}`, `정산 ${tot.units}잔 차감 ${won(tot.units*price)}`].join('\n') : '';
+  return {note, html, text};
 }
+function renderSum(){ const o = sumOf(todayRows, new Date()); $('tSumNote').textContent = o.note; $('tSum').innerHTML = o.html; sumText = o.text }
 $('tCopy').addEventListener('click', async () => {
   if(!sumText){ alert('오늘 주문이 없습니다.'); return }
   try{ await navigator.clipboard.writeText(sumText); $('tCopy').textContent = '복사됨 ✓'; setTimeout(()=>$('tCopy').textContent='카페 전달용 복사', 1500) }
@@ -851,7 +929,7 @@ async function tick(){
   if(document.hidden) return;
   const {y,m} = ym(), n = new Date();
   if(y===n.getFullYear() && m===n.getMonth()){
-    try{ rows = await rpc('admin_orders', {p_pw:apw, p_from:ymd(new Date(y,m,1)), p_to:ymd(new Date(y,m+1,0))}); renderMonth(); renderWeek(); renderList();
+    try{ rows = await rpc('admin_orders', {p_pw:apw, p_from:ymd(new Date(y,m,1)), p_to:ymd(new Date(y,m+1,0))}); renderMonth(); renderWeek(); renderDay(); renderList();
       $('loadInfo').textContent = `${n.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})} 자동 갱신`; }catch{}
   }
 }
@@ -1005,10 +1083,12 @@ function renderWeek(){
 
 function renderList(){
   const q = $('q').value.trim().toLowerCase(), price = cfg.price;
-  const list = rows.filter(r => !q || `${r.person} ${r.dept_name} ${drink(r)} ${r.note||''} ${ordr(r)}`.toLowerCase().includes(q)).slice().reverse();
+  const list = rows.filter(r => (!selDay || r.order_date === selDay) && (!q || `${r.person} ${r.dept_name} ${drink(r)} ${r.note||''} ${ordr(r)}`.toLowerCase().includes(q))).slice().reverse();
   $('tList').innerHTML = `<thead><tr><th>날짜</th><th>시간</th><th>주차</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th>금액</th><th class="l">취합자</th><th class="l">메모</th><th>경로</th><th></th></tr></thead><tbody>${
     list.map(r => { const t = new Date(r.created_at); return `<tr><td>${r.order_date.slice(5).replace('-','/')} (${DOW[dowIdx(r.order_date)]})</td><td>${r.source==='admin'?'':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td>${weekNo(r.order_date)}주차</td><td class="l">${esc(r.dept_name)}</td><td class="l">${esc(r.person)}</td><td class="l">${esc(r.menu?drink(r):'')}</td><td><b>${r.qty}</b></td><td>${won(r.qty*price)}</td><td class="l">${esc(ordr(r))}</td><td class="l">${esc(r.note||'')}</td><td>${r.source==='admin'?'수기':'QR'}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="12">내역이 없습니다.</td></tr>'
   }</tbody>`;
+  $('qDay').textContent = selDay ? `${Number(selDay.slice(5,7))}/${Number(selDay.slice(8))} 주문만 보는 중` : '';
+  $('qDay').classList.toggle('hide', !selDay); $('qDayAll').classList.toggle('hide', !selDay);
   $('addDept').innerHTML = cfg.departments.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
 }
 
@@ -1083,6 +1163,15 @@ $('fAdmin').addEventListener('submit', async e => {
 });
 $('aLogout').addEventListener('click', () => { clearInterval(tickTimer); $('alerts').innerHTML = ''; setUnread(0); seenIds = null; apw = null; ss.set('cafe_apw', null); showAdmin() });
 $('month').addEventListener('change', adminLoad);
+$('qDayAll').addEventListener('click', () => pickDay(''));
+$('day').addEventListener('change', e => pickDay(e.target.value, true));
+$('cal').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if(b) pickDay(b.dataset.day === selDay ? '' : b.dataset.day) });
+$('dList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if(b) $('tList').dispatchEvent(new CustomEvent('delreq',{detail:b.dataset.del})) });
+$('dCopy').addEventListener('click', async () => {
+  if(!daySumText){ alert('이 날은 주문이 없습니다.'); return }
+  try{ await navigator.clipboard.writeText(daySumText); $('dCopy').textContent = '복사됨 ✓'; setTimeout(()=>$('dCopy').textContent='카페 전달용 복사', 1500) }
+  catch{ prompt('아래 내용을 복사하세요', daySumText) }
+});
 const shiftM = k => { const {y,m} = ym(), d = new Date(y, m+k, 1); $('month').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; adminLoad() };
 $('prevM').addEventListener('click', () => shiftM(-1));
 $('nextM').addEventListener('click', () => shiftM(1));
@@ -1092,6 +1181,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if(!b) return;
   for(const t of document.querySelectorAll('.tabs [data-t]')) t.setAttribute('aria-selected', t===b);
   for(const p of document.querySelectorAll('[data-p]')) p.classList.toggle('hide', p.dataset.p!==b.dataset.t);
+  if(b.dataset.t==='day' && !selDay){ const {y,m} = ym(), n = new Date(); if(n.getFullYear()===y && n.getMonth()===m) pickDay(ymd(n)) }
 });
 $('weekBtns').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if(!b) return; curWeek = Number(b.dataset.w); renderWeek() });
 $('q').addEventListener('input', renderList);
