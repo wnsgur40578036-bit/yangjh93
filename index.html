@@ -136,7 +136,13 @@ input:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 4px #0097cd2
 .who b{font-size:17px}.who small{color:var(--mute);font-size:13px;flex:1}
 .who .ghost{min-height:36px;padding:4px 12px;font-size:13px}
 .setnote{text-align:center;color:var(--mute);font-size:14px;margin:6px 0 18px}
+.field small.opt{font-weight:500;color:var(--mute);font-size:13px;margin-left:4px}
+.callnote{display:flex;gap:8px;align-items:flex-start;margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:var(--tint);color:var(--brand);font-size:14px;font-weight:600;line-height:1.45;text-align:left}
+.callnote i{font-style:normal;font-size:16px;line-height:1.3}
+.who em{font-style:normal;color:var(--brand);font-weight:700;font-size:15px}
+#vDone .callnote{background:rgba(255,255,255,.16);color:#fff;max-width:360px;width:100%;margin:-10px 0 22px}
 #fSetup input{width:100%;min-height:54px;font-size:18px}
+#fSetup .field+.field{margin-top:12px}
 .medup{display:grid;gap:8px;margin-top:12px}
 .medup p{margin:0;font-size:14px;color:var(--mute)}
 .medup button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;font-size:16px}
@@ -251,7 +257,9 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
       <h2>사용자(취합자) 등록</h2>
       <p class="setnote">처음 한 번만 입력하면 다음부터 자동으로 취합자로 반영돼요</p>
       <div class="field"><label for="meName">성함</label><input id="meName" type="text" list="meList" maxlength="20" placeholder="예: 홍길동" enterkeyhint="done"></div>
+      <div class="field"><label for="meNick">닉네임<small class="opt">(선택)</small></label><input id="meNick" type="text" maxlength="12" placeholder="예: 준혁이, 홍대리" enterkeyhint="done"></div>
       <datalist id="meList"></datalist>
+      <p class="callnote"><i aria-hidden="true">📣</i><span>주문 후 음료가 준비되면 카페에서 <b>성함 또는 닉네임</b>으로 호출할 수 있어요.</span></p>
       <div class="medup hide" id="meDup"></div>
       <div class="msg" id="setupMsg"></div>
       <button class="btn pri" style="width:100%;min-height:54px;font-size:17px">시작하기</button>
@@ -269,7 +277,8 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
       <div class="card">
         <div class="step"><b>1</b>부서 선택</div>
         <div class="depts" id="depts" role="group" aria-label="부서"></div>
-        <div class="who"><span>취합자</span><b id="ordName"></b><small id="ordDept"></small><button type="button" class="ghost" id="ordChange">변경</button></div>
+        <div class="who"><span>취합자</span><b id="ordName"></b><em id="ordNick"></em><small id="ordDept"></small><button type="button" class="ghost" id="ordChange">변경</button></div>
+        <p class="callnote"><i aria-hidden="true">📣</i><span>주문 후 카페에서 취합자 <b>성함 또는 닉네임</b>으로 호출할 수 있어요.</span></p>
       </div>
       <div class="card">
         <div class="step"><b>2</b>성함 선택<span id="limitNote"></span></div>
@@ -309,6 +318,7 @@ table.sum th.ice{color:#0079a6}table.sum th.hot{color:#d9542b}
     <div class="ck" aria-hidden="true"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h2 id="doneTitle">주문 완료</h2>
     <div class="receipt" id="receipt"></div>
+    <p class="callnote" id="doneCall"><i aria-hidden="true">📣</i><span>음료가 준비되면 <b>성함 또는 닉네임</b>으로 호출해 드려요.</span></p>
     <button class="btn" id="doneBack" type="button">확인</button>
   </section>
 </div>
@@ -499,12 +509,14 @@ function weeksOf(y,m){
   return out;
 }
 const md = d => d ? `${d.getMonth()+1}/${d.getDate()}` : '';
+const ordr = r => (r.orderer||'') + (r.orderer && r.orderer_nick ? ` (${r.orderer_nick})` : '');   // 취합자 (닉네임)
 
 /* =========================================================
    직원 주문 화면
    ========================================================= */
 let cfg = {price:3000, limit:2, departments:[], employees:[]};
 let dept = Number(ls.get('cafe_dept')) || null, orderer = Number(ls.get('cafe_orderer')) || null, pin = ls.get('cafe_pin');
+let nick = ls.get('cafe_nick') || '';   // 취합자 닉네임(선택)
 let emp = null;                 // 지금 담을 사람
 let stat = {};                  // 부서별 오늘 현황 {dept_id: {limit, used:{emp:n}, orders:[]}}
 let cart = []; try{ cart = JSON.parse(ls.get('cafe_cart')||'[]') || [] }catch{ cart = [] }
@@ -542,6 +554,7 @@ function renderDepts(){
 function renderOrderer(){
   const me = empById(orderer);
   $('ordName').textContent = me ? me.name : '-';
+  $('ordNick').textContent = me && nick ? `(${nick})` : '';
   $('ordDept').textContent = me ? (deptById(me.dept_id)?.name || '') : '';
   $('hello').textContent = me ? `${me.name}님, 부서 주문을 담아 주세요` : '부서 주문을 한 번에 모아 주문해요';
 }
@@ -656,12 +669,13 @@ $('depts').addEventListener('click', e => { const b = e.target.closest('button')
 $('ordChange').addEventListener('click', () => showSetup());
 function showSetup(){
   showOrderView('vLogin', true);
-  $('meName').value = empById(orderer)?.name || ''; $('setupMsg').textContent = ''; $('meDup').classList.add('hide');
+  $('meName').value = empById(orderer)?.name || ''; $('meNick').value = nick; $('setupMsg').textContent = ''; $('meDup').classList.add('hide');
   $('meList').innerHTML = cfg.employees.filter(e => e.active).map(e => `<option value="${esc(e.name)}">`).join('');
   setTimeout(() => $('meName').focus(), 50);
 }
 function setMe(e){
   orderer = e.id; ls.set('cafe_orderer', e.id);
+  nick = $('meNick').value.replace(/\s+/g, ' ').trim().slice(0, 12); ls.set('cafe_nick', nick || null);
   if(dept !== e.dept_id && !cart.length){ dept = e.dept_id; ls.set('cafe_dept', dept) }
   if(!dept){ dept = e.dept_id; ls.set('cafe_dept', dept) }
   enterOrder();
@@ -700,12 +714,17 @@ $('fOrder').addEventListener('submit', async e => {
   sending = true; renderCart();
   try{
     const items = cart.map(c => ({emp_id:c.emp_id, menu:c.menu, temp:c.temp, decaf:c.decaf, guest:c.guest||null}));
-    const r = await rpc('place_orders', {p_pin:pin, p_orderer:orderer, p_items:items});
+    const args = {p_pin:pin, p_orderer:orderer, p_items:items};
+    let r;
+    if(nick){
+      try{ r = await rpc('place_orders', {...args, p_nick:nick}) }
+      catch(err){ if(/function|schema cache/i.test(err.message)) r = await rpc('place_orders', args); else throw err }
+    } else r = await rpc('place_orders', args);
     const done = cart; cart = []; saveCart();
     const t = new Date(r.created_at);
     $('doneTitle').textContent = `${r.count}건 주문 완료`;
     $('receipt').innerHTML = [
-      ['취합자', r.orderer], ['시간', `${r.order_date.slice(5).replace('-','/')} ${pad(t.getHours())}:${pad(t.getMinutes())}`],
+      ['취합자', r.orderer + (nick ? ` (${nick})` : '')], ['시간', `${r.order_date.slice(5).replace('-','/')} ${pad(t.getHours())}:${pad(t.getMinutes())}`],
       ...done.map(c => [`${c.name}${c.guest?' (손님)':''}`, `${drink(c)} ${unitsOf(c)}잔`]),
       [`${r.units}잔 × ${won(cfg.price)}`, won(r.units*cfg.price)]
     ].map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
@@ -770,7 +789,7 @@ function renderToday(){
     <div class="kpi"><span>주문 건수</span><b>${todayRows.length}건</b></div>
     <div class="kpi"><span>주문한 사람</span><b>${people}명</b></div>`;
   $('tToday').innerHTML = `<thead><tr><th>시간</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th class="l">취합자</th><th class="l">메모</th><th></th></tr></thead><tbody>${
-    list.map(r => { const t = new Date(r.created_at); return `<tr class="${fresh.has(r.id)?'new':''}"><td>${r.source==='admin'?'수기':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td class="l">${esc(r.dept_name)}${r.host?` <small class="note">(${esc(r.host)})</small>`:''}</td><td class="l"><b>${esc(r.person)}</b></td><td class="l">${esc(r.menu?drink(r):'')}</td><td>${r.qty}</td><td class="l">${esc(r.orderer||'')}</td><td class="l">${esc(r.note||'')}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="8">아직 오늘 주문이 없습니다.</td></tr>'
+    list.map(r => { const t = new Date(r.created_at); return `<tr class="${fresh.has(r.id)?'new':''}"><td>${r.source==='admin'?'수기':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td class="l">${esc(r.dept_name)}${r.host?` <small class="note">(${esc(r.host)})</small>`:''}</td><td class="l"><b>${esc(r.person)}</b></td><td class="l">${esc(r.menu?drink(r):'')}</td><td>${r.qty}</td><td class="l">${esc(ordr(r))}</td><td class="l">${esc(r.note||'')}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="8">아직 오늘 주문이 없습니다.</td></tr>'
   }</tbody>`;
   const by = (f) => { const m = {}; for(const r of todayRows){ const k = f(r); m[k] = (m[k]||0)+r.qty } return Object.entries(m).sort((a,b)=>b[1]-a[1]) };
   const bar = (arr, color) => { const mx = Math.max(1, ...arr.map(x=>x[1])); return arr.map(([k,n]) => `<div class="r"><span>${esc(k)}</span><div class="t"><i style="width:${n/mx*100}%;background:${color}"></i></div><b>${n}잔 · ${won(n*price)}</b></div>`).join('') || '<p class="note">주문이 없습니다.</p>' };
@@ -783,11 +802,12 @@ function renderSum(){
   const price = cfg.price, order = deptNames();
   const g = new Map();
   for(const r of todayRows){
-    const k = r.dept_name; if(!g.has(k)) g.set(k, {d:k, c:SUM_COLS.map(()=>({n:0,dc:0})), etc:{}, cups:0, units:0, who:[]});
+    const k = r.dept_name; if(!g.has(k)) g.set(k, {d:k, c:SUM_COLS.map(()=>({n:0,dc:0})), etc:{}, cups:0, units:0, who:[], call:new Map()});
     const x = g.get(k), i = SUM_COLS.findIndex(([m,t]) => m===r.menu && t===r.temp);
     if(i>=0){ x.c[i].n++; if(r.decaf) x.c[i].dc++ } else { const e = r.menu ? drink(r) : `기타(${r.qty}잔)`; x.etc[e] = (x.etc[e]||0)+1 }
     x.cups++; x.units += r.qty;
     x.who.push(`${r.person}${r.host?`(${r.host})`:''}`);
+    if(r.orderer && (r.orderer_nick || !x.call.has(r.orderer))) x.call.set(r.orderer, ordr(r));
   }
   const list = [...g.values()].sort((a,b) => (a.d==='손님')-(b.d==='손님') || order.indexOf(a.d)-order.indexOf(b.d));
   const tot = {c:SUM_COLS.map((_,i)=>({n:list.reduce((s,x)=>s+x.c[i].n,0), dc:list.reduce((s,x)=>s+x.c[i].dc,0)})), cups:list.reduce((s,x)=>s+x.cups,0), units:list.reduce((s,x)=>s+x.units,0)};
@@ -796,11 +816,11 @@ function renderSum(){
   const etc = x => Object.entries(x.etc).map(([k,n])=>`${k} ${n}`).join(', ');
   $('tSumNote').textContent = list.length ? `${list.length}개 부서 · ${tot.cups}잔` : '';
   $('tSum').innerHTML = `<thead><tr><th class="l">부서</th>${SUM_COLS.map(([m,t])=>`<th class="m ${t.toLowerCase()}">${t} ${m}</th>`).join('')}<th>잔 수</th><th>차감</th><th>금액</th><th class="l">주문한 분</th></tr></thead><tbody>${
-    list.map(x => `<tr><td class="l d">${esc(x.d)}</td>${x.c.map(cell).join('')}<td class="n"><b>${x.cups}</b></td><td>${x.units}</td><td>${won(x.units*price)}</td><td class="l ppl">${esc(uniq(x.who))}${etc(x)?`<br>${esc(etc(x))}`:''}</td></tr>`).join('')
+    list.map(x => `<tr><td class="l d">${esc(x.d)}</td>${x.c.map(cell).join('')}<td class="n"><b>${x.cups}</b></td><td>${x.units}</td><td>${won(x.units*price)}</td><td class="l ppl">${esc(uniq(x.who))}${etc(x)?`<br>${esc(etc(x))}`:''}${x.call.size?`<br><small class="note">📣 호출: ${esc([...x.call.values()].join(', '))}</small>`:''}</td></tr>`).join('')
     || `<tr><td colspan="${SUM_COLS.length+5}">아직 오늘 주문이 없습니다.</td></tr>`
   }</tbody>${list.length ? `<tfoot><tr class="tot"><td class="l d">합계</td>${tot.c.map(cell).join('')}<td class="n"><b>${tot.cups}</b></td><td>${tot.units}</td><td>${won(tot.units*price)}</td><td class="l ppl"></td></tr></tfoot>` : ''}`;
   const n = new Date(), line = c => SUM_COLS.map(([m,t],i)=>c[i].n?`${t} ${m} ${c[i].n}${c[i].dc?`(디카 ${c[i].dc})`:''}`:'').filter(Boolean);
-  sumText = list.length ? [`[카페로비 ${n.getMonth()+1}/${n.getDate()} 주문]`, ...list.map(x => `■ ${x.d} ${x.cups}잔: ${[...line(x.c), etc(x)].filter(Boolean).join(', ')}`), `합계 ${tot.cups}잔 · ${[...line(tot.c)].join(', ')}`, `정산 ${tot.units}잔 차감 ${won(tot.units*price)}`].join('\n') : '';
+  sumText = list.length ? [`[카페로비 ${n.getMonth()+1}/${n.getDate()} 주문]`, ...list.map(x => `■ ${x.d} ${x.cups}잔: ${[...line(x.c), etc(x)].filter(Boolean).join(', ')}${x.call.size?` / 호출: ${[...x.call.values()].join(', ')}`:''}`), `합계 ${tot.cups}잔 · ${[...line(tot.c)].join(', ')}`, `정산 ${tot.units}잔 차감 ${won(tot.units*price)}`].join('\n') : '';
 }
 $('tCopy').addEventListener('click', async () => {
   if(!sumText){ alert('오늘 주문이 없습니다.'); return }
@@ -888,9 +908,9 @@ function renderWeek(){
 
 function renderList(){
   const q = $('q').value.trim().toLowerCase(), price = cfg.price;
-  const list = rows.filter(r => !q || `${r.person} ${r.dept_name} ${drink(r)} ${r.note||''} ${r.orderer||''}`.toLowerCase().includes(q)).slice().reverse();
+  const list = rows.filter(r => !q || `${r.person} ${r.dept_name} ${drink(r)} ${r.note||''} ${ordr(r)}`.toLowerCase().includes(q)).slice().reverse();
   $('tList').innerHTML = `<thead><tr><th>날짜</th><th>시간</th><th>주차</th><th class="l">부서</th><th class="l">성명</th><th class="l">메뉴</th><th>차감</th><th>금액</th><th class="l">취합자</th><th class="l">메모</th><th>경로</th><th></th></tr></thead><tbody>${
-    list.map(r => { const t = new Date(r.created_at); return `<tr><td>${r.order_date.slice(5).replace('-','/')} (${DOW[dowIdx(r.order_date)]})</td><td>${r.source==='admin'?'':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td>${weekNo(r.order_date)}주차</td><td class="l">${esc(r.dept_name)}</td><td class="l">${esc(r.person)}</td><td class="l">${esc(r.menu?drink(r):'')}</td><td><b>${r.qty}</b></td><td>${won(r.qty*price)}</td><td class="l">${esc(r.orderer||'')}</td><td class="l">${esc(r.note||'')}</td><td>${r.source==='admin'?'수기':'QR'}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="12">내역이 없습니다.</td></tr>'
+    list.map(r => { const t = new Date(r.created_at); return `<tr><td>${r.order_date.slice(5).replace('-','/')} (${DOW[dowIdx(r.order_date)]})</td><td>${r.source==='admin'?'':pad(t.getHours())+':'+pad(t.getMinutes())}</td><td>${weekNo(r.order_date)}주차</td><td class="l">${esc(r.dept_name)}</td><td class="l">${esc(r.person)}</td><td class="l">${esc(r.menu?drink(r):'')}</td><td><b>${r.qty}</b></td><td>${won(r.qty*price)}</td><td class="l">${esc(ordr(r))}</td><td class="l">${esc(r.note||'')}</td><td>${r.source==='admin'?'수기':'QR'}</td><td><button class="btn sm" type="button" data-del="${r.id}">삭제</button></td></tr>` }).join('') || '<tr><td colspan="12">내역이 없습니다.</td></tr>'
   }</tbody>`;
   $('addDept').innerHTML = cfg.departments.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
 }
@@ -946,7 +966,7 @@ function exportXlsx(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s3), '개인별');
   // 4. 상세 내역
   const s4 = [['날짜','요일','주차','시간','부서','성명','메뉴','차감','금액','취합자','메모','경로']];
-  for(const r of rows){ const t = new Date(r.created_at); s4.push([r.order_date, DOW[dowIdx(r.order_date)], `${weekNo(r.order_date)}주차`, r.source==='admin'?'':`${pad(t.getHours())}:${pad(t.getMinutes())}`, r.dept_name, r.person, r.menu?drink(r):'', r.qty, r.qty*price, r.orderer||'', r.note||'', r.source==='admin'?'수기':'QR']) }
+  for(const r of rows){ const t = new Date(r.created_at); s4.push([r.order_date, DOW[dowIdx(r.order_date)], `${weekNo(r.order_date)}주차`, r.source==='admin'?'':`${pad(t.getHours())}:${pad(t.getMinutes())}`, r.dept_name, r.person, r.menu?drink(r):'', r.qty, r.qty*price, ordr(r), r.note||'', r.source==='admin'?'수기':'QR']) }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s4), '상세내역');
   XLSX.writeFile(wb, `${y}${pad(m+1)}_카페로비_주문대장.xlsx`);
 }
